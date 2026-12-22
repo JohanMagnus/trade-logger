@@ -149,7 +149,11 @@
   const DEFAULTS = { repo: "JohanMagnus/CloudMarketMonitor", workflow: "log-trades.yml", ref: "main" };
   const KEY = { cfg: "tl.config", draft: "tl.draft" };
 
+  // GitHub tokens are only letters, digits and _, so anything else is junk from copy/paste (zero-width spaces etc.)
+  const cleanToken = s => String(s || "").replace(/[^A-Za-z0-9_]/g, "");
+
   let cfg = Object.assign({ token: "" }, DEFAULTS, JSON.parse(localStorage.getItem(KEY.cfg) || "{}"));
+  cfg.token = cleanToken(cfg.token);
   let draft = Object.assign({ trades: [], stops: [], date: "" }, JSON.parse(localStorage.getItem(KEY.draft) || "{}"));
   let tStatus = "w", tGrade = false, sStatus = "l", polling = null;
 
@@ -325,8 +329,13 @@
   $("openSettings").onclick = openSettings;
   $("closeSettings").onclick = () => $("settings").close();
   $("saveSettings").onclick = () => {
+    const token = cleanToken($("token").value);
+    if (token && !/^(github_pat_|ghp_)/.test(token)) {
+      alert(`Token ser fel ut: den ska börja med github_pat_ (fick "${token.slice(0, 12)}…")`);
+      return;
+    }
     cfg = {
-      token: $("token").value.trim(),
+      token,
       repo: $("repo").value.trim() || DEFAULTS.repo,
       workflow: $("workflow").value.trim() || DEFAULTS.workflow,
       ref: $("ref").value.trim() || DEFAULTS.ref
