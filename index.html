@@ -120,6 +120,11 @@
 </section>
 
 <section class="card">
+  <h2>Exposure %</h2>
+  <input type="text" id="exposure" inputmode="decimal" placeholder="Tomt = samma som föregående dag" autocomplete="off">
+</section>
+
+<section class="card">
   <h2>Skickas</h2>
   <div class="preview" id="preview"></div>
 </section>
@@ -154,7 +159,7 @@
 
   let cfg = Object.assign({ token: "" }, DEFAULTS, JSON.parse(localStorage.getItem(KEY.cfg) || "{}"));
   cfg.token = cleanToken(cfg.token);
-  let draft = Object.assign({ trades: [], stops: [], date: "" }, JSON.parse(localStorage.getItem(KEY.draft) || "{}"));
+  let draft = Object.assign({ trades: [], stops: [], date: "", exposure: "" }, JSON.parse(localStorage.getItem(KEY.draft) || "{}"));
   let tStatus = "w", tGrade = false, sStatus = "l", polling = null;
 
   const saveDraft = () => localStorage.setItem(KEY.draft, JSON.stringify(draft));
@@ -203,9 +208,10 @@
     renderList($("tList"), $("tEmpty"), draft.trades, "trades");
     renderList($("sList"), $("sEmpty"), draft.stops, "stops");
     $("date").value = draft.date;
+    if (document.activeElement !== $("exposure")) $("exposure").value = draft.exposure;
     $("dateHint").textContent = draft.date ? "" : `Tomt = föregående handelsdag (${previousTradingDay()})`;
     $("preview").textContent =
-      `trades: ${tradesText() || "(tomt → ***)"}\nstops:  ${stopsText() || "(tomt)"}\ndate:   ${draft.date || "(tomt → " + previousTradingDay() + ")"}`;
+      `trades: ${tradesText() || "(tomt → ***)"}\nstops:  ${stopsText() || "(tomt)"}\ndate:   ${draft.date || "(tomt → " + previousTradingDay() + ")"}\nexposure: ${draft.exposure ? draft.exposure + " %" : "(tomt → som föregående dag)"}`;
     $("preview").style.whiteSpace = "pre-wrap";
   }
 
@@ -244,8 +250,11 @@
   async function send() {
     if (!cfg.token) { openSettings(); return; }
 
-    const inputs = { trades: tradesText(), stops: stopsText(), date: draft.date };
-    const summary = `Trades: ${inputs.trades || "inga (***)"}\nStops: ${inputs.stops || "inga"}\nDatum: ${inputs.date || previousTradingDay()}`;
+    const exposure = draft.exposure.replace("%", "").replace(",", ".").trim();
+    if (exposure && !/^\d+(\.\d+)?$/.test(exposure)) { alert("Exposure ska vara ett tal, t.ex. 20 eller 12,5"); return; }
+
+    const inputs = { trades: tradesText(), stops: stopsText(), date: draft.date, exposure };
+    const summary = `Trades: ${inputs.trades || "inga (***)"}\nStops: ${inputs.stops || "inga"}\nDatum: ${inputs.date || previousTradingDay()}\nExposure: ${exposure ? exposure + " %" : "som föregående dag"}`;
     if (!confirm(`Logga detta?\n\n${summary}`)) return;
 
     $("send").disabled = true;
@@ -263,7 +272,7 @@
       }
 
       localStorage.setItem("tl.last", summary);
-      draft = { trades: [], stops: [], date: "" };
+      draft = { trades: [], stops: [], date: "", exposure: "" };
       saveDraft(); render();
       showStatus("info", "Skickat ✓ Väntar på att körningen startar…");
       watchRun(started);
@@ -324,6 +333,7 @@
   $("tTicker").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); addTrade(); } });
   $("sTicker").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); addStop(); } });
   $("date").onchange = () => { draft.date = $("date").value; saveDraft(); render(); };
+  $("exposure").oninput = () => { draft.exposure = $("exposure").value; saveDraft(); render(); };
   $("clearDate").onclick = () => { draft.date = ""; saveDraft(); render(); };
   $("send").onclick = send;
   $("openSettings").onclick = openSettings;
