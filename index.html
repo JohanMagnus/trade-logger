@@ -154,7 +154,7 @@
 (() => {
   const $ = id => document.getElementById(id);
   const DEFAULTS = { repo: "JohanMagnus/CloudMarketMonitor", workflow: "log-trades.yml", ref: "main" };
-  const KEY = { cfg: "tl.config", draft: "tl.draft" };
+  const KEY = { cfg: "tl.config", draft: "tl.draft", run: "tl.run" };
 
   // GitHub tokens are only letters, digits and _, so anything else is junk from copy/paste (zero-width spaces etc.)
   const cleanToken = s => String(s || "").replace(/[^A-Za-z0-9_]/g, "");
@@ -277,8 +277,9 @@
       localStorage.setItem("tl.last", summary);
       draft = { trades: [], stops: [], date: "", exposure: "" };
       saveDraft(); render();
-      showStatus("info", "Skickat ✓ Väntar på att körningen startar…");
-      watchRun(started);
+      localStorage.setItem(KEY.run, JSON.stringify({ started, runId: null }));
+      showStatus("info", "Skickat ✓ Du kan stänga appen – resultatet visas här nästa gång du öppnar den.");
+      watchRun(started, null);
     } catch (e) {
       showStatus("err", `Misslyckades: ${escapeHtml(e.message)}`);
     } finally {
@@ -287,10 +288,11 @@
   }
 
   // Finds the run created by our dispatch and follows it until it completes
-  function watchRun(started) {
+  // The run is remembered in localStorage, so the result shows up again when the app is reopened
+  function watchRun(started, knownRunId) {
     clearInterval(polling);
-    let runId = null, tries = 0;
-    polling = setInterval(async () => {
+    let runId = knownRunId, tries = 0;
+    const check = async () => {
       if (++tries > 60) { clearInterval(polling); showStatus("info", "Körningen tar lång tid – kolla i GitHub-appen."); return; }
       try {
         let run;
@@ -301,13 +303,15 @@
           run = data.workflow_runs.find(r => Date.parse(r.created_at) >= started - 15000);
           if (!run) return;
           runId = run.id;
+          localStorage.setItem(KEY.run, JSON.stringify({ started, runId }));
         } else {
           const res = await api(`/actions/runs/${runId}`);
           if (!res.ok) return;
           run = await res.json();
         }
 
-        const link = `<a href="${run.html_url}" target="_blank" rel="noopener">Öppna körningen</a>`;
+        const when = new Date(run.created_at).toLocaleString("sv-SE", { weekday: "short", hour: "2-digit", minute: "2-digit" });
+        const link = `skickad ${escapeHtml(when)} · <a href="${run.html_url}" target="_blank" rel="noopener">Öppna körningen</a>`;
         if (run.status !== "completed") {
           showStatus("info", `Körs… (${run.status === "queued" ? "i kö" : "pågår"}) · ${link}`);
         } else {
@@ -321,7 +325,17 @@
           else showStatus("err", `Körningen misslyckades (${escapeHtml(run.conclusion)}). · ${link}`);
         }
       } catch { /* network hiccup, try again next tick */ }
-    }, 4000);
+    };
+    polling = setInterval(check, 4000);
+    check();
+  }
+
+  // Shows the latest run (up to a day old) when the app is opened or brought back to the front
+  function resumeLastRun() {
+    if (!cfg.token) return;
+    const last = JSON.parse(localStorage.getItem(KEY.run) || "null");
+    if (!last || Date.now() - last.started > 24 * 3600 * 1000) return;
+    watchRun(last.started, last.runId);
   }
 
   // The workflow puts the stop result in a step name: "Stops OK: ..." or "Stops FEL: ..."
@@ -380,6 +394,8 @@
 
   render();
   if (!cfg.token) showStatus("info", "Tryck på ⚙︎ och klistra in din GitHub-token första gången.");
+  resumeLastRun();
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") resumeLastRun(); });
 })();
 </script>
 </body>
