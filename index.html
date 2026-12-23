@@ -66,7 +66,7 @@
   .send:disabled { opacity: 0.5; }
   .status { border-radius: 14px; padding: 12px 14px; margin-bottom: 14px; font-size: 15px; display: none; }
   .status.show { display: block; }
-  .status.info { background: #1c2a47; } .status.ok { background: #0f3a22; } .status.err { background: #4a1616; }
+  .status.info { background: #1c2a47; } .status.ok { background: #0f3a22; } .status.warn { background: #4a3300; } .status.err { background: #4a1616; }
   .status a { color: #9cc3ff; }
   dialog { background: var(--card); color: var(--text); border: 0; border-radius: 18px; width: min(92vw, 420px); padding: 18px; }
   dialog::backdrop { background: rgba(0,0,0,0.6); }
@@ -312,11 +312,32 @@
           showStatus("info", `Körs… (${run.status === "queued" ? "i kö" : "pågår"}) · ${link}`);
         } else {
           clearInterval(polling);
-          if (run.conclusion === "success") showStatus("ok", `Klart ✓ Excel-filen är uppdaterad. · ${link}`);
+          if (run.conclusion === "success") {
+            const stops = await stopsResult(runId);
+            if (!stops) showStatus("ok", `Klart ✓ Excel-filen är uppdaterad. · ${link}`);
+            else if (stops.ok) showStatus("ok", `Klart ✓ Excel-filen är uppdaterad.<br>Stops: ${escapeHtml(stops.text)} · ${link}`);
+            else showStatus("warn", `Klart, men alla stops uppdaterades inte:<br>⚠ ${escapeHtml(stops.text)} · ${link}`);
+          }
           else showStatus("err", `Körningen misslyckades (${escapeHtml(run.conclusion)}). · ${link}`);
         }
       } catch { /* network hiccup, try again next tick */ }
     }, 4000);
+  }
+
+  // The workflow puts the stop result in a step name: "Stops OK: ..." or "Stops FEL: ..."
+  async function stopsResult(runId) {
+    try {
+      const res = await api(`/actions/runs/${runId}/jobs`);
+      if (!res.ok) return null;
+      const data = await res.json();
+      for (const job of data.jobs || []) {
+        for (const step of job.steps || []) {
+          const m = /^Stops (OK|FEL): (.*)$/.exec(step.name);
+          if (m) return { ok: m[1] === "OK", text: m[2] };
+        }
+      }
+    } catch { /* show the plain result */ }
+    return null;
   }
 
   function escapeHtml(s) {
