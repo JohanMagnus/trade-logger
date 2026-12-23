@@ -43,7 +43,8 @@
   .seg button[data-v=o].on { background: var(--o); border-color: var(--o); color: #2b1f00; }
   .seg button[data-v=l].on { background: var(--l); border-color: var(--l); color: #2a0505; }
   .toggle { flex: 0 0 74px; font-size: 15px; }
-  .toggle.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .toggle { color: var(--l); }
+  .toggle.on { background: var(--l); border-color: var(--l); color: #fff; }
   .add { flex: 0 0 74px; background: var(--accent); border-color: var(--accent); color: #fff; font-size: 24px; padding: 8px 0; }
   ul { list-style: none; margin: 12px 0 0; padding: 0; }
   li { display: flex; align-items: center; gap: 10px; padding: 10px 2px; border-top: 1px solid var(--line); }
@@ -85,10 +86,10 @@
 
 <section class="card">
   <h2>Trades</h2>
-  <input type="text" class="ticker" id="tTicker" placeholder="Ticker, t.ex. VOLV B" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+  <input type="text" class="ticker" id="tTicker" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
   <div class="row">
     <div class="seg" id="tStatus">
-      <button data-v="w" class="on">W</button><button data-v="o">O</button><button data-v="l">L</button>
+      <button data-v="w">W</button><button data-v="o" class="on">O</button><button data-v="l">L</button>
     </div>
     <button class="toggle" id="tGrade">Grade 1</button>
     <button class="add" id="tAdd" aria-label="Lägg till trade">+</button>
@@ -102,7 +103,7 @@
   <input type="text" class="ticker" id="sTicker" placeholder="Ticker som stoppats" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
   <div class="row">
     <div class="seg" id="sStatus">
-      <button data-v="w">W</button><button data-v="o">O</button><button data-v="l" class="on">L</button>
+      <button data-v="w">W</button><button data-v="l" class="on">L</button>
     </div>
     <button class="add" id="sAdd" aria-label="Lägg till stop">+</button>
   </div>
@@ -160,7 +161,7 @@
   let cfg = Object.assign({ token: "" }, DEFAULTS, JSON.parse(localStorage.getItem(KEY.cfg) || "{}"));
   cfg.token = cleanToken(cfg.token);
   let draft = Object.assign({ trades: [], stops: [], date: "", exposure: "" }, JSON.parse(localStorage.getItem(KEY.draft) || "{}"));
-  let tStatus = "w", tGrade = false, sStatus = "l", polling = null;
+  let tStatus = "o", tGrade = false, sStatus = "l", polling = null;
 
   const saveDraft = () => localStorage.setItem(KEY.draft, JSON.stringify(draft));
   const cleanTicker = s => s.replace(/[,;\n\r]/g, " ").trim().replace(/\s+/g, " ").toUpperCase();
