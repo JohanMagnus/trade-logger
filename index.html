@@ -122,7 +122,8 @@
 
 <section class="card">
   <h2>Exposure %</h2>
-  <input type="text" id="exposure" inputmode="decimal" placeholder="Tomt = samma som föregående dag" autocomplete="off">
+  <input type="text" id="exposure" inputmode="decimal" autocomplete="off">
+  <div class="hint" id="exposureHint">Tomt = samma som föregående dag</div>
 </section>
 
 <section class="card">
@@ -210,6 +211,7 @@
     renderList($("sList"), $("sEmpty"), draft.stops, "stops");
     $("date").value = draft.date;
     if (document.activeElement !== $("exposure")) $("exposure").value = draft.exposure;
+    $("exposureHint").hidden = !!draft.exposure.trim();
     $("dateHint").textContent = draft.date ? "" : `Tomt = föregående handelsdag (${previousTradingDay()})`;
     $("preview").textContent =
       `trades: ${tradesText() || "(tomt → ***)"}\nstops:  ${stopsText() || "(tomt)"}\ndate:   ${draft.date || "(tomt → " + previousTradingDay() + ")"}\nexposure: ${draft.exposure ? draft.exposure + " %" : "(tomt → som föregående dag)"}`;
